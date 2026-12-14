@@ -1,6 +1,7 @@
 <div align="center">
 
-# PROJECT XPIDER — Universal Hotspot & Tethering Fix
+# PROJECT XPIDER
+## Universal Hotspot & Tethering Fix
 
 **`v1.0.0` • Open-Source Dynamic `netd` Patcher + WebUI (`arm64`)**
 
