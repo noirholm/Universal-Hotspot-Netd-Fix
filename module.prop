@@ -1,0 +1,7 @@
+id=universal_hotspot_netd_fix
+name=Universal Hotspot & Tethering Fix (A15-A17)
+version=v1.0.0
+versionCode=100
+author=Nholm
+description=Universal dynamic netd patcher with WebUI for A15/A16/A17+ ROM ports on older kernels (< 5.11). Fixes Wi-Fi Hotspot & USB Tethering DNS.
+minMagisk=20400
