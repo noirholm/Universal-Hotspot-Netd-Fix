@@ -9,7 +9,7 @@ echo "  Universal Hotspot & Tethering Fix (A15-A17)"
 echo "=============================================="
 echo "- Kernel  : $(uname -r)"
 echo "- dnsmasq : $(pidof dnsmasq || echo 'Not running')"
-echo "- Port 53 : $(ss -tuln 2>/dev/null | grep -c ':53 ' || echo 0) socket(s)"
+echo "- Port 53 : $(ss -tuln 2>/dev/null | grep -c ':53 ') socket(s)"
 echo ""
 echo "- netd Status:"
 CHK=$("$PATCHER" --check /system/bin/netd 2>&1)

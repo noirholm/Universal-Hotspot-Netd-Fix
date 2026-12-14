@@ -105,12 +105,113 @@ static int decode_b(uint32_t w, uint64_t pc, uint64_t *target) {
     return 1;
 }
 
+static uint32_t crc32_buf(const uint8_t *data, size_t len) {
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++) {
+            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+        }
+    }
+    return ~crc;
+}
+
+static uint8_t *read_all(const char *path, size_t *out_len) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz < 0 || sz > 64 * 1024 * 1024) { fclose(f); return NULL; }
+    uint8_t *b = (uint8_t *)malloc((size_t)sz + 1);
+    if (!b || (sz > 0 && fread(b, 1, (size_t)sz, f) != (size_t)sz)) {
+        fclose(f); free(b); return NULL;
+    }
+    fclose(f);
+    *out_len = (size_t)sz;
+    return b;
+}
+
+static int export_zip(const char *netd_path, const char *guide_path, const char *out_zip) {
+    size_t l1 = 0, l2 = 0;
+    uint8_t *d1 = read_all(netd_path, &l1);
+    uint8_t *d2 = read_all(guide_path, &l2);
+    if (!d1 || !d2) {
+        free(d1); free(d2);
+        fprintf(stderr, "ERROR: cannot read input files for export\n");
+        return 1;
+    }
+
+    const char *names[2] = { "netd", "ROM_IMPLANT_GUIDE.txt" };
+    const uint8_t *datas[2] = { d1, d2 };
+    uint32_t lens[2] = { (uint32_t)l1, (uint32_t)l2 };
+    uint32_t crcs[2] = { crc32_buf(d1, l1), crc32_buf(d2, l2) };
+    uint32_t offsets[2] = { 0, 0 };
+
+    FILE *out = fopen(out_zip, "wb");
+    if (!out) {
+        free(d1); free(d2);
+        fprintf(stderr, "ERROR: cannot open %s for writing\n", out_zip);
+        return 1;
+    }
+
+    for (int i = 0; i < 2; i++) {
+        offsets[i] = (uint32_t)ftell(out);
+        uint16_t nlen = (uint16_t)strlen(names[i]);
+        uint8_t lfh[30] = {
+            0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        };
+        wr32(lfh, 14, crcs[i]);
+        wr32(lfh, 18, lens[i]);
+        wr32(lfh, 22, lens[i]);
+        lfh[26] = (uint8_t)(nlen & 0xFF);
+        lfh[27] = (uint8_t)(nlen >> 8);
+        fwrite(lfh, 1, 30, out);
+        fwrite(names[i], 1, nlen, out);
+        if (lens[i] > 0) fwrite(datas[i], 1, lens[i], out);
+    }
+
+    uint32_t cd_off = (uint32_t)ftell(out);
+    for (int i = 0; i < 2; i++) {
+        uint16_t nlen = (uint16_t)strlen(names[i]);
+        uint8_t cdh[46];
+        memset(cdh, 0, sizeof(cdh));
+        cdh[0] = 0x50; cdh[1] = 0x4b; cdh[2] = 0x01; cdh[3] = 0x02;
+        cdh[4] = 20; cdh[6] = 20;
+        wr32(cdh, 16, crcs[i]);
+        wr32(cdh, 20, lens[i]);
+        wr32(cdh, 24, lens[i]);
+        cdh[28] = (uint8_t)(nlen & 0xFF);
+        cdh[29] = (uint8_t)(nlen >> 8);
+        wr32(cdh, 42, offsets[i]);
+        fwrite(cdh, 1, 46, out);
+        fwrite(names[i], 1, nlen, out);
+    }
+
+    uint32_t cd_size = (uint32_t)ftell(out) - cd_off;
+    uint8_t eocd[22];
+    memset(eocd, 0, sizeof(eocd));
+    eocd[0] = 0x50; eocd[1] = 0x4b; eocd[2] = 0x05; eocd[3] = 0x06;
+    eocd[8] = 2; eocd[10] = 2;
+    wr32(eocd, 12, cd_size);
+    wr32(eocd, 16, cd_off);
+    fwrite(eocd, 1, 22, out);
+
+    fclose(out);
+    free(d1); free(d2);
+    printf("EXPORTED=%s\n", out_zip);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     int mode_patch = 0;
     const char *in_path = NULL;
     const char *out_path = NULL;
 
-    if (argc == 3 && strcmp(argv[1], "--check") == 0) {
+    if (argc == 5 && strcmp(argv[1], "--export-zip") == 0) {
+        return export_zip(argv[2], argv[3], argv[4]);
+    } else if (argc == 3 && strcmp(argv[1], "--check") == 0) {
         mode_patch = 0;
         in_path = argv[2];
     } else if (argc == 4 && strcmp(argv[1], "--patch") == 0) {
@@ -118,7 +219,7 @@ int main(int argc, char **argv) {
         in_path = argv[2];
         out_path = argv[3];
     } else {
-        fprintf(stderr, "Usage: %s --check <netd> | --patch <in_netd> <out_netd>\n", argv[0]);
+        fprintf(stderr, "Usage: %s --check <netd> | --patch <in_netd> <out_netd> | --export-zip <netd> <guide.txt> <out.zip>\n", argv[0]);
         return 1;
     }
 

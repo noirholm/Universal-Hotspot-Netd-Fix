@@ -3,11 +3,11 @@
 # PROJECT XPIDER
 ## Universal Hotspot & Tethering Fix
 
-**`v1.0.0` • Open-Source Dynamic `netd` Patcher + WebUI (`arm64`)**
+**`v1.0.1` • Open-Source Dynamic `netd` Patcher + WebUI (`arm64`)**
 
 Fixes **"Connected, No Internet"** on Wi-Fi Hotspot and USB Tethering for **Android 15 / 16 / 17+ ROM ports** running on **older Linux kernels (`< 5.11`)**.
 
-[![Release](https://img.shields.io/badge/Release-v1.0.0-blue?style=for-the-badge)](https://github.com/noirholm/Universal-Hotspot-Netd-Fix/releases)
+[![Release](https://img.shields.io/badge/Release-v1.0.1-blue?style=for-the-badge)](https://github.com/noirholm/Universal-Hotspot-Netd-Fix/releases)
 [![Arch](https://img.shields.io/badge/Arch-arm64--v8a-orange?style=for-the-badge)](#)
 [![License](https://img.shields.io/badge/Source-Open%20Source-success?style=for-the-badge)](#)
 
@@ -57,9 +57,18 @@ Instead of shipping a single-ROM binary with hardcoded offsets, this module incl
 
 ---
 
+## Which Variant Should You Download?
+
+| Variant | Target Audience | Features |
+| :--- | :--- | :--- |
+| **`v1.0.1`** *(Standard)* | **Regular Users** | Flash and forget — auto-patches your current ROM's `netd` on install, includes WebUI & Magisk Action status/patch controls. |
+| **`v1.0.1.dev`** *(Developer)* | **ROM Porters & Developers** | Everything in `v1.0.1`, **plus ROM Pack Export**: exports a ready-to-implant ZIP (`/sdcard/Download/Xpider_Netd_ROM_Pack.zip`) containing your device's patched `netd` binary and `ROM_IMPLANT_GUIDE.txt` (exact SAR/legacy ROM paths, `0755`, `0:2000`, `u:object_r:netd_exec:s0`, and detected patch offsets). Trigger export via the **Export for ROM (.zip)** button in WebUI or by tapping **Action** in Magisk. |
+
+---
+
 ## Easy Installation
 
-1. Download **`Universal_Hotspot_Netd_Fix_v1.0.0_Nholm.zip`** from the [Releases](https://github.com/noirholm/Universal-Hotspot-Netd-Fix/releases) page.
+1. Download **`Universal_Hotspot_Netd_Fix_v1.0.1_Nholm.zip`** (or **`v1.0.1.dev`** for ROM developers) from the [Releases](https://github.com/noirholm/Universal-Hotspot-Netd-Fix/releases) page.
 2. Open **Magisk** / **KernelSU** / **APatch** -> **Modules** -> **Install from storage**.
 3. Select the ZIP and flash it.
    - The installer automatically inspects `/system/bin/netd`, backs it up, and patches it dynamically.
